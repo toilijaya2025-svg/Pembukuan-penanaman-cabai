@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pembukuan Cabai</title>
+<meta name="claude:search" content="Aplikasi pembukuan tanam cabai. Catat modal dan biaya serta hasil tiap petikan panen, lalu lihat keuntungan, titik balik modal, dan biaya per kg.">
+<style>
+:root{color-scheme:light;--bg:#f3f7f1;--card:#fff;--ink:#17301f;--mut:#5c7263;--line:#d5e2d3;--red:#b3241c;--green:#1d6b39;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1c13;--card:#17281c;--ink:#e8f2e9;--mut:#9db5a3;--line:#2b4232;--red:#ff7a6e;--green:#6fd58d}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1c13;--card:#17281c;--ink:#e8f2e9;--mut:#9db5a3;--line:#2b4232;--red:#ff7a6e;--green:#6fd58d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.3rem;margin:0 0 12px}h2{font-size:1.05rem;margin:24px 0 8px}
+.sum{background:var(--card);border-top:6px solid var(--red);border-radius:4px 4px 20px 20px;padding:16px}
+.big{font-size:2rem;font-weight:800}
+.row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+small,.mut{color:var(--mut)}
+input,select,button,textarea{font:inherit;width:100%;padding:11px;margin:4px 0;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--green);color:var(--bg);border:0;font-weight:700}
+.x{width:auto;background:none;color:var(--red);padding:4px 8px;margin:0}
+[hidden]{display:none!important}main{padding-bottom:90px}
+.sum{border:0;border-radius:24px;background:linear-gradient(140deg,#c62b20,#7d1410);color:#fff;padding:20px}
+.sum .big{font-size:2.3rem;color:#fff!important}
+.track{height:12px;border-radius:9px;background:#ffffff40;overflow:hidden;margin:10px 0 4px}#fill{display:block;height:100%;background:#ffd34d}
+#det{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}#det .row{display:block;border:0;background:#ffffff1f;border-radius:12px;padding:10px}#det span{display:block;font-size:.8rem}
+#gr,#rx,#rs,form,#list{background:var(--card);border-radius:16px;padding:12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;color:var(--mut);margin:0 2px;padding:10px 2px}nav button[aria-current=page]{background:var(--green);color:var(--bg)}
+</style></head><body><main>
+<h1>Pembukuan Cabai</h1>
+<div class="sum"><div id="lab">Keuntungan</div><div class="big" id="net"></div><div class="track"><i id="fill"></i></div><div id="pct"></div><div id="det"></div></div>
+
+<h2>Grafik modal dan laba</h2><div id="gr"></div>
+<h2>Laporan pengeluaran</h2><div id="rx"></div>
+<h2>Laporan penjualan panen</h2><div id="rs"></div>
+
+<h2>Catat modal atau biaya</h2>
+<form id="fb">
+<select name="k"><option>Sewa dan olah lahan</option><option>Bibit</option><option>Pupuk dan kapur</option><option>Mulsa, ajir, tali</option><option>Pengairan</option><option>Alat</option><option>Obat hama</option><option>Upah kerja</option><option>Angkut</option><option>Lainnya</option></select>
+<input name="n" type="number" min="1" inputmode="numeric" placeholder="Jumlah (Rp)" required>
+<input name="c" placeholder="Catatan (boleh kosong)">
+<input name="t" type="date" required>
+<button>Simpan biaya</button></form>
+
+<h2>Catat hasil panen</h2>
+<form id="fp">
+<input name="kg" type="number" min="0.1" step="any" inputmode="decimal" placeholder="Berat (kg)" required>
+<input name="h" type="number" min="1" inputmode="numeric" placeholder="Harga jual per kg (Rp)" required>
+<input name="t" type="date" required>
+<button>Simpan panen</button></form>
+
+<h2>Riwayat</h2><div id="list"></div>
+
+<h2>Cadangan data</h2>
+<small>Salin teks cadangan lalu simpan, misalnya kirim ke WhatsApp sendiri. Untuk memulihkan, tempel di kotak dan ketuk Pulihkan.</small>
+<textarea id="bk" rows="3" aria-label="Teks cadangan"></textarea>
+<button id="copy">Salin cadangan</button>
+<button id="load">Pulihkan</button>
+<small id="msg" role="status"></small>
+</main>
+<nav><button>🏠 Beranda</button><button>➕ Catat</button><button>📋 Laporan</button><button>💾 Data</button></nav>
+<script>
+const K='cabai-v1',$=i=>document.getElementById(i);
+let d=[];try{d=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+const rp=n=>(n<0?'−':'')+'Rp'+Math.abs(Math.round(n)).toLocaleString('id-ID');
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(d))}catch(e){$('msg').textContent='Data tidak bisa disimpan di browser ini. Salin cadangan.'}};
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+function draw(){
+ let m=0,p=0,kg=0;d.forEach(x=>{if(x.kg){p+=x.kg*x.h;kg+=x.kg}else m+=x.n});
+ const net=p-m;
+ $('lab').textContent=net<0?'Belum balik modal, kurang':'Keuntungan';
+ $('net').textContent=rp(Math.abs(net));$('net').style.color=net<0?'var(--red)':'var(--green)';
+ $('det').innerHTML=row('Total modal dan biaya',rp(m))+row('Total hasil panen',rp(p))+row('Berat panen',kg.toLocaleString('id-ID')+' kg')+row('Biaya per kg',kg?rp(m/kg):'Belum ada panen');
+ const pc=m?Math.round(p/m*100):0;$('fill').style.width=Math.min(pc,100)+'%';$('pct').textContent=m?`Modal sudah kembali ${Math.min(pc,100)}%`:'Ketuk Catat untuk mengisi modal pertama';
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+ const top=Math.max(m,p,1),bar=(a,v,c)=>row(a,rp(v))+`<div style="height:14px;border-radius:4px;margin:4px 0 10px;width:${Math.abs(v)/top*100}%;background:var(${c})"></div>`;
+ $('gr').innerHTML=bar('Modal dan biaya',m,'--red')+bar('Penjualan',p,'--green')+bar(net<0?'Rugi sementara':'Laba',net,net<0?'--red':'--green');
+ const cat={};d.forEach(x=>{if(!x.kg)cat[x.k]=(cat[x.k]||0)+x.n});
+ $('rx').innerHTML=Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>row(esc(k)+' <small>'+Math.round(v/m*100)+'%</small>',rp(v))).join('')+(m?row('<b>Total pengeluaran</b>',rp(m)):'<p class="mut">Belum ada pengeluaran.</p>');
+ const s=d.filter(x=>x.kg).sort((a,b)=>a.t.localeCompare(b.t));
+ $('rs').innerHTML=s.map((x,i)=>row(`Petik ${i+1} <small>${esc(x.t.split('-').reverse().join('/'))}<br>${+x.kg} kg × ${rp(x.h)}</small>`,rp(x.kg*x.h))).join('')+(s.length?row('<b>Total penjualan</b> <small>'+kg.toLocaleString('id-ID')+' kg, rata-rata '+rp(p/kg)+'/kg</small>',rp(p)):'<p class="mut">Belum ada penjualan.</p>');
+ const l=$('list');l.textContent='';
+ if(!d.length)l.innerHTML='<p class="mut">Belum ada catatan. Mulai dari biaya pertama, misalnya bibit.</p>';
+ [...d].sort((a,b)=>b.t.localeCompare(a.t)).forEach(x=>{
+  const e=document.createElement('div');e.className='row';
+  const s=document.createElement('span'),q=document.createElement('small'),b=document.createElement('b'),h=document.createElement('button');
+  s.textContent=x.kg?`Panen ${x.kg} kg × ${rp(x.h)}`:x.k+(x.c?', '+x.c:'');
+  q.textContent=' '+x.t.split('-').reverse().join('/');s.append(document.createElement('br'),q);
+  b.textContent=(x.kg?'+':'−')+rp(x.kg?x.kg*x.h:x.n);b.style.color=x.kg?'var(--green)':'var(--red)';
+  h.className='x';h.textContent='Hapus';
+  h.onclick=()=>{if(h.textContent==='Hapus'){h.textContent='Yakin?';return}d.splice(d.indexOf(x),1);save();draw()};
+  e.append(s,b,h);l.append(e)});
+}
+const today=()=>{const n=new Date();return new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+for(const f of [$('fb'),$('fp')]){
+ f.elements.t.value=today();
+ f.onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(f));
+  for(const k of ['n','kg','h'])if(k in o)o[k]=+o[k];
+  d.push(o);save();f.reset();f.elements.t.value=today();draw()};
+}
+$('copy').onclick=()=>{const t=$('bk');t.value=JSON.stringify(d);t.select();
+ const ok=document.execCommand('copy');$('msg').textContent=ok?'Cadangan disalin.':'Salin teks di kotak secara manual.'};
+$('load').onclick=()=>{try{const a=JSON.parse($('bk').value);
+ if(!Array.isArray(a)||!a.every(x=>x&&typeof x.t==='string'&&(x.kg>0&&x.h>0||x.n>0)))throw 0;
+ if(d.length&&$('load').textContent==='Pulihkan'){$('load').textContent='Ketuk lagi untuk mengganti data';return}
+ d=a.map(x=>x.kg?{kg:+x.kg,h:+x.h,t:x.t}:{k:String(x.k),c:String(x.c||''),n:+x.n,t:x.t});
+ save();draw();$('load').textContent='Pulihkan';$('msg').textContent='Data dipulihkan.'}catch(e){$('msg').textContent='Teks cadangan tidak valid. Tempel teks yang utuh.'}};
+draw();
+const parts=[];let tab=0,h=0;
+for(const e of document.querySelector('main').children){if(e.tagName==='H2')tab=[0,2,2,1,1,2,3][h++];if(e.tagName!=='H1')parts.push([e,tab])}
+const tabs=document.querySelectorAll('nav button');
+const go=i=>{parts.forEach(([e,t])=>e.hidden=t!==i);tabs.forEach((b,j)=>j===i?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0)};
+tabs.forEach((b,i)=>b.onclick=()=>go(i));go(0);
+</script></body></html>
