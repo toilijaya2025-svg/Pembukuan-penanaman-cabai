@@ -1,1 +1,0 @@
-{"name": "Pembukuan Cabai", "short_name": "Cabai", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f3f7f1", "theme_color": "#a81f17", "icons": [{"src": "cabai-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "cabai-512.png", "sizes": "512x512", "type": "image/png"}]}
